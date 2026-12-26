@@ -1,684 +1,1323 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Offerte Vergelijker - Brandon & Dorien</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEBOUW — Dorien & Brandon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Helvetica', 'Arial', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: Helvetica, Arial, sans-serif; background-color: #f4f6f8; color: #0f172a; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+
+    /* PRINT / PDF STYLES - VOLLEDIG SCHOON */
+    @media print {
+      @page { margin: 14mm; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print, #sidebar, #mobile-header, #mobile-nav, #filter-bar, #empty-state, #user-modal, #report-modal, #mat-modal, #sold-modal, #img-modal {
+        display: none !important;
+      }
+      #app-shell { display: block !important; height: auto !important; overflow: visible !important; }
+      #main-area { display: block !important; padding: 0 !important; overflow: visible !important; }
+      #print-area { display: block !important; }
+      #list-view, #detail-panel, #materials-view, #sold-view, #pdf-view { display: none !important; }
+    }
+  </style>
+  <style>
+    /* voorkomt automatisch inzoomen op iPhone bij het typen */
+    @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-12">
+<body class="h-screen overflow-hidden antialiased">
 
-    <!-- LOGIN / BEVEILIGINGSSCHERM -->
-    <div id="loginScreen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-100">
-            <div class="text-center mb-6">
-                <div class="bg-indigo-100 text-indigo-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
-                    <i class="fa-solid fa-lock"></i>
-                </div>
-                <h2 class="text-2xl font-bold text-slate-800">Toegang Beveiligen</h2>
-                <p class="text-sm text-slate-500 mt-1">Beantwoord de beveiligingsvraag om verder te gaan.</p>
-            </div>
-            
-            <form onsubmit="handleLogin(event)" class="space-y-4">
-                <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">Beveiligingsvraag:</label>
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium text-sm mb-3">
-                        Welke merk gevelsteen hebben wij?
-                    </div>
-                    <input type="text" id="secAnswer" required placeholder="Typ het antwoord..." 
-                        class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-slate-800">
-                    <p id="loginError" class="text-red-500 text-xs mt-1 hidden font-semibold">Onjuist antwoord. Probeer opnieuw.</p>
-                </div>
-                <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-3 rounded-lg hover:bg-indigo-700 transition duration-200 shadow-md">
-                    Open App <i class="fa-solid fa-arrow-right ml-1"></i>
-                </button>
-            </form>
+  <!-- PRINT AREA (alleen zichtbaar tijdens afdrukken/PDF) -->
+  <div id="print-area" class="hidden bg-white text-slate-900"></div>
+
+  <!-- LOGIN -->
+  <div id="user-modal" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
+    <form id="login-form" class="bg-white border border-slate-200 rounded-md max-w-sm w-full p-6 space-y-3">
+      <h2 class="text-lg font-bold text-slate-900">Inloggen bij DEBOUW</h2>
+      <label class="block text-xs text-slate-600">Wie ben je?
+        <select id="login-user" class="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm">
+          <option value="dorien@debouw.example.com">Dorien</option>
+          <option value="brandon@debouw.example.com">Brandon</option>
+        </select>
+      </label>
+      <label class="block text-xs text-slate-600">Wachtwoord
+        <input type="password" id="login-pass" required autocomplete="current-password" class="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+      </label>
+      <p id="login-error" role="alert" class="text-xs text-red-600"></p>
+      <button type="submit" class="w-full bg-slate-900 text-white rounded py-2 text-sm font-semibold">Inloggen</button>
+    </form>
+  </div>
+
+  <!-- ACCOUNT -->
+  <div id="account-modal" class="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 hidden">
+    <form id="pass-form" class="bg-white rounded-md max-w-sm w-full p-6 space-y-3">
+      <h2 class="text-lg font-bold text-slate-900">Wachtwoord wijzigen</h2>
+      <input type="password" id="pass-old" required autocomplete="current-password" placeholder="Huidig wachtwoord" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+      <input type="password" id="pass-new" required minlength="8" autocomplete="new-password" placeholder="Nieuw wachtwoord (min. 8 tekens)" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+      <input type="password" id="pass-new2" required autocomplete="new-password" placeholder="Herhaal nieuw wachtwoord" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+      <p id="pass-msg" role="status" class="text-xs text-slate-700"></p>
+      <button type="submit" class="w-full bg-slate-900 text-white rounded py-2 text-sm font-semibold">Wachtwoord opslaan</button>
+      <div class="flex justify-between text-xs">
+        <button type="button" onclick="closeAccount()" class="text-slate-500 py-2">Sluiten</button>
+        <button type="button" onclick="logout()" class="text-red-600 py-2">Uitloggen</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- NIEUW / BEWERK VERSLAG MODAL -->
+  <div id="report-modal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center sm:p-4 hidden">
+    <div class="bg-white border border-slate-200 sm:rounded-md w-full max-w-lg max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="report-modal-title" class="text-sm font-bold text-slate-900 uppercase tracking-wide">Nieuw werfpunt</h2>
+        <button onclick="closeReportModal()" class="text-slate-400 hover:text-slate-900 text-lg leading-none px-1">×</button>
+      </div>
+      <form id="report-form" class="p-5 space-y-4 overflow-y-auto thin-scroll">
+        <input type="hidden" id="form-report-id" />
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Titel / Onderwerp</label>
+          <input type="text" id="form-title" required placeholder="Bijv. Controle bekisting gelijkvloers" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
         </div>
-    </div>
-
-    <!-- MAIN APP CONTENT -->
-    <div id="appContent" class="hidden">
-        <!-- HEADER -->
-        <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-30">
-            <div class="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
-                <div class="flex items-center gap-2">
-                    <div class="bg-indigo-600 text-white p-2 rounded-lg text-lg">
-                        <i class="fa-solid fa-file-invoice-dollar"></i>
-                    </div>
-                    <div>
-                        <h1 class="text-xl font-bold text-slate-800 leading-tight">Offerte Vergelijker</h1>
-                        <p class="text-xs text-slate-500">Brandon & Dorien</p>
-                    </div>
-                </div>
-                
-                <div class="flex items-center gap-3">
-                    <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-                        <button id="btnBrandon" type="button" onclick="setUser('Brandon')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">
-                            <i class="fa-solid fa-user mr-1"></i>Brandon
-                        </button>
-                        <button id="btnDorien" type="button" onclick="setUser('Dorien')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">
-                            <i class="fa-solid fa-user mr-1"></i>Dorien
-                        </button>
-                    </div>
-
-                    <button type="button" onclick="logout()" title="Vergrendel app" class="text-slate-400 hover:text-red-500 p-2 text-lg">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <!-- CONTAINER -->
-        <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-            <div class="bg-gradient-to-r from-indigo-900 to-slate-800 text-white rounded-2xl p-6 shadow-lg">
-                <div class="flex justify-between items-start mb-4">
-                    <div>
-                        <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Totaal Laagste Investeringen (Incl. BTW)</span>
-                        <h2 class="text-3xl font-extrabold mt-1" id="totalLowestPrice">€ 0,00</h2>
-                    </div>
-                    <div class="bg-indigo-800/50 p-3 rounded-xl border border-indigo-700/50">
-                        <i class="fa-solid fa-calculator text-2xl text-indigo-300"></i>
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-indigo-700/50 text-xs">
-                    <div>
-                        <span class="text-slate-400 block">Totaal Offertes:</span>
-                        <span class="font-bold text-sm" id="totalCount">0</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block">Actieve Categorieën:</span>
-                        <span class="font-bold text-sm" id="activeCategoryCount">0</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-sm"></i>
-                    <input type="text" id="searchInput" oninput="renderUI()" placeholder="Zoek op firma of notitie..." class="w-full pl-9 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                </div>
-                <div class="w-full sm:w-48">
-                    <select id="statusFilter" onchange="renderUI()" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                        <option value="ALLE">Alle Statussen</option>
-                        <option value="Lopend">🟡 Lopend</option>
-                        <option value="Reactie ontvangen">🟢 Reactie ontvangen</option>
-                        <option value="Afgerond">🔵 Afgerond / Gekozen</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="flex gap-3">
-                <button type="button" onclick="openModal()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-plus"></i> Nieuwe Offerte / Mail Registreren
-                </button>
-                <button type="button" onclick="openCategoryModal()" class="bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 px-4 rounded-xl border border-slate-200 shadow-sm transition flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-folder-plus"></i> Categorie
-                </button>
-            </div>
-
-            <div id="categoriesList" class="space-y-6"></div>
-        </main>
-    </div>
-
-    <!-- MODAL: OFFERTE TOEVOEGEN/BEWERKEN -->
-    <div id="offerteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-4 pb-2 border-b">
-                <h3 class="text-lg font-bold text-slate-800" id="modalTitle">Offerte / Aanvraag Toevoegen</h3>
-                <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-
-            <form id="offerteForm" onsubmit="saveOfferte(event)" class="space-y-4">
-                <input type="hidden" id="offerteId">
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Categorie</label>
-                    <select id="offerteCategory" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Naam Firma / Bedrijf</label>
-                    <input type="text" id="offerteCompany" required placeholder="bijv. De Ramen Expert BV" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Status Aanvraag</label>
-                        <select id="offerteStatus" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium">
-                            <option value="Lopend">🟡 Lopend (Mail verzonden)</option>
-                            <option value="Reactie ontvangen">🟢 Reactie ontvangen</option>
-                            <option value="Afgerond">🔵 Afgerond / Gekozen</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">BTW Optie</label>
-                        <select id="offerteBtwType" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium">
-                            <option value="Excl. BTW">Excl. BTW (+21% berekenen)</option>
-                            <option value="Incl. BTW">Incl. BTW</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Mail uitgestuurd op</label>
-                        <input type="date" id="offerteMailDate" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Antwoord/Reactie op</label>
-                        <input type="date" id="offerteReplyDate" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Bedrag (€ - Optioneel)</label>
-                    <input type="number" step="0.01" id="offerteAmount" placeholder="Laat leeg indien nog geen prijs bekend" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Algemene Beschrijving / Details</label>
-                    <textarea id="offerteNotes" rows="3" placeholder="bijv. Mail gestuurd naar info@firma.be, wachten op opmeting..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></textarea>
-                </div>
-
-                <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" onclick="closeModal()" class="px-4 py-2 border text-slate-600 rounded-lg text-sm font-semibold hover:bg-slate-50">Annuleren</button>
-                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 shadow-sm">Opslaan</button>
-                </div>
-            </form>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Bouwfase</label>
+            <select id="form-phase" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white focus:border-slate-900 focus:outline-none">
+              <option value="Algemeen">Algemeen</option>
+              <option value="Grondwerken">Grondwerken</option>
+              <option value="Ruwbouw">Ruwbouw</option>
+              <option value="Dak & Ramen">Dak & Ramen</option>
+              <option value="Technieken">Technieken</option>
+              <option value="Afwerking">Afwerking</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Status</label>
+            <select id="form-status" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white focus:border-slate-900 focus:outline-none">
+              <option value="open">Open</option>
+              <option value="done">Afgewerkt</option>
+            </select>
+          </div>
         </div>
-    </div>
-
-    <!-- MODAL: CATEGORIE TOEVOEGEN -->
-    <div id="categoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
-            <div class="flex justify-between items-center mb-4 pb-2 border-b">
-                <h3 class="text-lg font-bold text-slate-800">Nieuwe Categorie</h3>
-                <button type="button" onclick="closeCategoryModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-
-            <form onsubmit="saveCategory(event)" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Naam Categorie</label>
-                    <input type="text" id="newCategoryName" required placeholder="bijv. DAKWERKEN" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm uppercase">
-                </div>
-
-                <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" onclick="closeCategoryModal()" class="px-4 py-2 border text-slate-600 rounded-lg text-sm font-semibold hover:bg-slate-50">Annuleren</button>
-                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 shadow-sm">Toevoegen</button>
-                </div>
-            </form>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Notities & Opmerkingen</label>
+          <textarea id="form-notes" rows="4" placeholder="Beschrijf de vaststelling, afspraak of uit te voeren actie..." class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"></textarea>
         </div>
-    </div>
-
-    <!-- MODAL: DETAILVENSTER & GEDEELDE NOTITIES -->
-    <div id="detailViewModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
-                <div>
-                    <span id="detailViewCategory" class="text-xs font-bold text-indigo-600 uppercase tracking-wider">CATEGORIE</span>
-                    <h3 id="detailViewCompany" class="text-xl font-bold text-slate-800">Bedrijfsnaam</h3>
-                </div>
-                <button type="button" onclick="closeDetailViewModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="space-y-4 text-sm">
-                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                    <div>
-                        <span class="text-xs text-slate-400 block">Status:</span>
-                        <span id="detailViewStatus" class="font-semibold text-slate-700">--</span>
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-400 block">Prijs (Incl. BTW):</span>
-                        <span id="detailViewPrice" class="font-bold text-indigo-600">--</span>
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-400 block">Mail Uitgestuurd:</span>
-                        <span id="detailViewMailDate" class="font-medium text-slate-600">--</span>
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-400 block">Reactie Ontvangen:</span>
-                        <span id="detailViewReplyDate" class="font-medium text-slate-600">--</span>
-                    </div>
-                </div>
-
-                <div>
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Beschrijving:</span>
-                    <p id="detailViewDesc" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100">--</p>
-                </div>
-
-                <div class="pt-3 border-t border-slate-100">
-                    <h4 class="text-sm font-bold text-slate-800 mb-2 flex items-center justify-between">
-                        <span><i class="fa-solid fa-comments text-indigo-500 mr-2"></i>Gedeelde Notities Logboek</span>
-                        <span class="text-[10px] text-slate-400 font-normal">(Brandon & Dorien)</span>
-                    </h4>
-
-                    <div id="detailCommentsList" class="space-y-2 mb-3 max-h-48 overflow-y-auto pr-1"></div>
-
-                    <div class="flex gap-2">
-                        <input type="text" id="newCommentInput" placeholder="Typ een opmerking..." class="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                        <button type="button" onclick="addComment()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
-                            <i class="fa-solid fa-paper-plane"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Bijlagen / Foto's (max 3)</label>
+          <div id="form-photo-preview" class="flex gap-2 flex-wrap mb-2"></div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+            <span>Foto toevoegen</span>
+            <input type="file" id="form-photos-input" accept="image/*" multiple class="hidden" />
+          </label>
         </div>
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeReportModal()" class="px-4 py-2 text-xs font-medium text-slate-600 border border-slate-300 rounded hover:bg-slate-50">Annuleren</button>
+          <button type="submit" id="form-submit-btn" class="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded hover:bg-slate-800">Opslaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- NIEUW MATERIAAL MODAL -->
+  <div id="mat-modal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center sm:p-4 hidden">
+    <div class="bg-white border border-slate-200 sm:rounded-md w-full max-w-md">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Materiaal toevoegen</h2>
+        <button onclick="closeMatModal()" class="text-slate-400 hover:text-slate-900 text-lg leading-none px-1">×</button>
+      </div>
+      <form id="mat-form" class="p-5 space-y-4">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Omschrijving</label>
+          <input type="text" id="mat-name" required placeholder="Bijv. Cementzakken 25kg" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Aantal</label>
+            <input type="number" id="mat-qty" value="1" min="0.1" step="any" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Eenheid</label>
+            <input type="text" id="mat-unit" placeholder="stuks, m², zakken" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Opmerking / Leverancier</label>
+          <input type="text" id="mat-note" placeholder="Optioneel" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+        </div>
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeMatModal()" class="px-4 py-2 text-xs font-medium text-slate-600 border border-slate-300 rounded hover:bg-slate-50">Annuleren</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded hover:bg-slate-800">Toevoegen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- NIEUW / BEWERK VERKOCHT GOED MODAL -->
+  <div id="sold-modal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center sm:p-4 hidden">
+    <div class="bg-white border border-slate-200 sm:rounded-md w-full max-w-lg max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="sold-modal-title" class="text-sm font-bold text-slate-900 uppercase tracking-wide">Goed toevoegen</h2>
+        <button onclick="closeSoldModal()" class="text-slate-400 hover:text-slate-900 text-lg leading-none px-1">×</button>
+      </div>
+      <form id="sold-form" class="p-5 space-y-4 overflow-y-auto thin-scroll">
+        <input type="hidden" id="sold-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Verkoopdatum</label>
+            <input type="date" id="sold-date" required class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Categorie</label>
+            <select id="sold-category" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white focus:border-slate-900 focus:outline-none">
+              <option value="Overschot">Overschot</option>
+              <option value="Gereedschap">Gereedschap</option>
+              <option value="Afbraak / Recup">Afbraak / Recup</option>
+              <option value="Overig">Overig</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Omschrijving / Goederen</label>
+          <input type="text" id="sold-desc" required placeholder="Bijv. Schoren 2m - 3.60m (50 st.)" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Koper / Platform</label>
+            <input type="text" id="sold-buyer" placeholder="Bijv. Jan Peeters (2dehands)" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Status</label>
+            <select id="sold-status" class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white focus:border-slate-900 focus:outline-none">
+              <option value="Betaald & Opgehaald">Betaald & Opgehaald</option>
+              <option value="Gereserveerd">Gereserveerd</option>
+              <option value="In afwachting">In afwachting</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Aankoopprijs (€)</label>
+            <input type="number" id="sold-buy-price" step="0.01" min="0" value="0" required class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Verkoopprijs (€)</label>
+            <input type="number" id="sold-price" step="0.01" min="0" required placeholder="0.00" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-slate-900 focus:outline-none" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeSoldModal()" class="px-4 py-2 text-xs font-medium text-slate-600 border border-slate-300 rounded hover:bg-slate-50">Annuleren</button>
+          <button type="submit" id="sold-submit-btn" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 rounded hover:bg-emerald-700">Opslaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FOTO VERGROTEN MODAL -->
+  <div id="img-modal" onclick="this.classList.add('hidden')" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4 hidden">
+    <img id="img-modal-src" src="" class="max-w-full max-h-full rounded border border-slate-700" />
+  </div>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="flex h-screen overflow-hidden">
+
+    <!-- DESKTOP ZIJBALK -->
+    <aside id="sidebar" class="hidden md:flex md:flex-col w-60 bg-[#151c26] text-slate-300 shrink-0 border-r border-slate-800">
+      <div class="px-5 py-5 border-b border-slate-800/80">
+        <div class="flex items-center gap-2.5 text-white">
+          <svg class="w-5 h-5 text-slate-200" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+          <span class="font-bold tracking-wider text-sm">DEBOUW</span>
+        </div>
+        <p class="text-[10px] uppercase tracking-widest text-slate-500 mt-1.5">Project: Dorien & Brandon</p>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1">
+        <button onclick="navigate('verslagen')" data-nav="verslagen" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium text-white bg-slate-800/90 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span>Werfverslagen</span>
+        </button>
+        <button onclick="navigate('materialen')" data-nav="materialen" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+          <span>Materialen</span>
+        </button>
+        <button onclick="navigate('verkocht')" data-nav="verkocht" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/></svg>
+          <span>Verkochte goederen</span>
+        </button>
+        <button onclick="navigate('afgewerkt')" data-nav="afgewerkt" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+          <span>Afgewerkt</span>
+        </button>
+        <button onclick="navigate('pdf')" data-nav="pdf" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659"/></svg>
+          <span>PDF Rapporten</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-800/80 space-y-2">
+        <button onclick="openUserModal()" class="w-full flex items-center justify-between px-2.5 py-2 rounded hover:bg-slate-800/70 transition">
+          <div class="flex items-center gap-2.5">
+            <span id="sidebar-avatar" class="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-semibold flex items-center justify-center">?</span>
+            <span id="sidebar-user" class="text-xs font-medium text-slate-200">Kies gebruiker</span>
+          </div>
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"/></svg>
+        </button>
+        <div class="flex items-center gap-1.5 px-2.5 text-[10px] text-slate-500">
+          <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span id="sync-text">Verbinden...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT KOLOM -->
+    <div id="main-area" class="flex-1 flex flex-col min-w-0 overflow-hidden bg-white">
+
+      <!-- MOBIELE HEADER -->
+      <header id="mobile-header" class="md:hidden bg-[#151c26] text-white px-4 py-3 flex items-center justify-between shrink-0">
+        <div>
+          <span class="font-bold tracking-wider text-sm">DEBOUW</span>
+          <div class="flex items-center gap-1.5 text-[10px] text-slate-400">
+            <span id="m-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="m-sync-text">Verbinden...</span>
+          </div>
+        </div>
+        <button onclick="openUserModal()" class="flex items-center gap-2 border border-slate-700 rounded px-2.5 py-1 text-xs">
+          <span id="m-user-name" class="font-medium">Kies naam</span>
+        </button>
+      </header>
+
+      <!-- HOOFDSCHERM: SPLIT VIEW (LIJST + DETAILPANEEL) -->
+      <div class="flex-1 flex min-h-0 overflow-hidden">
+
+        <!-- LINKER/MIDDEN WERKRUIMTE -->
+        <div id="list-view" class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc] border-r border-slate-200 pb-16 md:pb-0">
+
+          <!-- PAGINATITEL -->
+          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  <span class="text-slate-400 font-semibold">DEBOUW /</span> <span id="page-title">Werfverslagen</span>
+                </h1>
+                <p id="page-subtitle" class="text-xs text-slate-500 mt-0.5">Werfverslagen & opmerkingen — Dorien & Brandon Bouw</p>
+              </div>
+              <button onclick="openReportModal()" id="primary-action-btn" class="bg-[#151c26] hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded shrink-0 transition">
+                + Nieuw punt
+              </button>
+            </div>
+          </div>
+
+          <!-- FILTERBALK (voor verslagen & afgewerkt) -->
+          <div id="filter-bar" class="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-2 shrink-0">
+            <div class="relative flex-1 min-w-[160px] max-w-xs">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+              <input type="text" id="search-input" oninput="renderReports()" placeholder="Zoeken..." class="w-full border border-slate-300 rounded pl-8 pr-3 py-1.5 text-xs focus:border-slate-900 focus:outline-none" />
+            </div>
+            <select id="phase-filter" onchange="renderReports()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white focus:border-slate-900 focus:outline-none">
+              <option value="Alle">Fase: Alle</option>
+              <option value="Algemeen">Algemeen</option>
+              <option value="Grondwerken">Grondwerken</option>
+              <option value="Ruwbouw">Ruwbouw</option>
+              <option value="Dak & Ramen">Dak & Ramen</option>
+              <option value="Technieken">Technieken</option>
+              <option value="Afwerking">Afwerking</option>
+            </select>
+          </div>
+
+          <!-- TABEL / LIJST INHOUD -->
+          <div class="flex-1 overflow-auto thin-scroll p-3 sm:p-5">
+            <div class="bg-white border border-slate-200 rounded overflow-hidden">
+              <!-- DESKTOP TABEL -->
+              <table class="hidden sm:table w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50/80 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-2.5 px-3 w-16">NR</th>
+                    <th class="py-2.5 px-3 w-28">Fase</th>
+                    <th class="py-2.5 px-3">Omschrijving / Notities</th>
+                    <th class="py-2.5 px-3 w-24">Auteur</th>
+                    <th class="py-2.5 px-3 w-24">Status</th>
+                    <th class="py-2.5 px-3 w-28">Datum</th>
+                    <th class="py-2.5 px-3 w-20 text-right">Bijlagen</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+              </table>
+
+              <!-- MOBIELE COMPACTE LIJST -->
+              <div id="reports-mobile-list" class="sm:hidden divide-y divide-slate-200"></div>
+
+              <div id="empty-state" class="hidden py-12 text-center text-xs text-slate-500">
+                Geen werfpunten in deze selectie. Voeg er een toe met “+ Nieuw punt”.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RECHTER DETAILPANEEL (DESKTOP: vast | MOBIEL: fullscreen overlay) -->
+        <aside id="detail-panel" class="hidden lg:flex lg:flex-col w-full lg:w-[360px] xl:w-[400px] bg-white shrink-0 border-l border-slate-200 overflow-hidden fixed lg:static inset-0 z-40">
+          <div id="detail-content" class="flex-1 overflow-y-auto thin-scroll flex flex-col">
+            <div class="flex-1 flex items-center justify-center p-8 text-center text-xs text-slate-400">
+              Selecteer een punt uit de lijst om details en foto's te bekijken.
+            </div>
+          </div>
+        </aside>
+
+        <!-- MATERIALEN VIEW -->
+        <div id="materials-view" class="hidden flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc] pb-16 md:pb-0">
+          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex items-center justify-between gap-2 shrink-0">
+            <div>
+              <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                <span class="text-slate-400 font-semibold">DEBOUW /</span> Materialen
+              </h1>
+              <p class="text-xs text-slate-500 mt-0.5">Overzicht van benodigde en geleverde materialen</p>
+            </div>
+            <button onclick="openMatModal()" class="bg-[#151c26] hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded shrink-0">
+              + Materiaal
+            </button>
+          </div>
+          <div class="flex-1 overflow-auto thin-scroll p-3 sm:p-5">
+            <div class="bg-white border border-slate-200 rounded overflow-hidden">
+              <div id="materials-list" class="divide-y divide-slate-200"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VERKOCHTE GOEDEREN VIEW -->
+        <div id="sold-view" class="hidden flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc] pb-16 md:pb-0">
+          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex items-center justify-between gap-2 shrink-0">
+            <div>
+              <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                <span class="text-emerald-600 font-semibold">#</span> DEBOUW <span class="text-slate-400 font-semibold">/</span> Verkochte goederen
+              </h1>
+              <p class="text-xs text-slate-500 mt-0.5">Overzicht van verkochte bouwmaterialen, gereedschap, overschotten en recup — Dorien & Brandon Bouw</p>
+            </div>
+            <button onclick="openSoldModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded shrink-0 transition">
+              + Goed toevoegen
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-auto thin-scroll p-3 sm:p-5 space-y-4">
+            <!-- KPI KAARTEN -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <p class="text-[11px] font-medium text-slate-500">Totaalbedrag verkocht</p>
+                <p id="sold-kpi-total" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 tabular-nums">€ 0,00</p>
+                <span id="sold-kpi-profit" class="inline-flex items-center gap-1 mt-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">↗ Winst: € 0,00</span>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <p class="text-[11px] font-medium text-slate-500">Aantal transacties</p>
+                <p id="sold-kpi-count" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 tabular-nums">0 items</p>
+                <p id="sold-kpi-cost" class="text-[11px] text-slate-400 mt-2 tabular-nums">Aankoop: € 0,00</p>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <p class="text-[11px] font-medium text-slate-500">Overschot bouw</p>
+                <div class="flex items-baseline gap-1.5 mt-1 flex-wrap">
+                  <p id="sold-kpi-overschot" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">€ 0,00</p>
+                  <span id="sold-kpi-overschot-cnt" class="text-[11px] text-slate-400">(0 items)</span>
+                </div>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <p class="text-[11px] font-medium text-slate-500">Recup & Afbraak</p>
+                <div class="flex items-baseline gap-1.5 mt-1 flex-wrap">
+                  <p id="sold-kpi-recup" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">€ 0,00</p>
+                  <span id="sold-kpi-recup-cnt" class="text-[11px] text-slate-400">(0 items)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ZOEK & FILTERS -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 min-w-[200px] max-w-xs">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                <input type="text" id="sold-search" oninput="renderSold()" placeholder="Zoek op omschrijving, koper of categorie..." class="w-full bg-white border border-slate-300 rounded pl-8 pr-3 py-1.5 text-xs focus:border-slate-900 focus:outline-none" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="setSoldFilter('Alle')" data-scat="Alle" class="sold-pill px-3 py-1.5 rounded text-xs font-semibold border border-emerald-600 bg-emerald-50 text-emerald-700">Alle (0)</button>
+                <button type="button" onclick="setSoldFilter('Overschot')" data-scat="Overschot" class="sold-pill px-3 py-1.5 rounded text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Overschot</button>
+                <button type="button" onclick="setSoldFilter('Gereedschap')" data-scat="Gereedschap" class="sold-pill px-3 py-1.5 rounded text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Gereedschap</button>
+                <button type="button" onclick="setSoldFilter('Afbraak / Recup')" data-scat="Afbraak / Recup" class="sold-pill px-3 py-1.5 rounded text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Afbraak / Recup</button>
+                <button type="button" onclick="setSoldFilter('Overig')" data-scat="Overig" class="sold-pill px-3 py-1.5 rounded text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Overig</button>
+              </div>
+            </div>
+
+            <!-- TABEL + GELE TOTAALRIJ -->
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-200 bg-slate-50/80 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      <th class="py-2.5 px-3 w-12">NR</th>
+                      <th class="py-2.5 px-3 w-28">Datum</th>
+                      <th class="py-2.5 px-3 min-w-[200px]">Omschrijving / Goederen</th>
+                      <th class="py-2.5 px-3 w-32">Categorie</th>
+                      <th class="py-2.5 px-3 w-40">Koper / Platform</th>
+                      <th class="py-2.5 px-3 w-28">Verkoper</th>
+                      <th class="py-2.5 px-3 w-36">Status</th>
+                      <th class="py-2.5 px-3 w-24 text-right">Aankoop</th>
+                      <th class="py-2.5 px-3 w-24 text-right">Bedrag</th>
+                      <th class="py-2.5 px-3 w-24 text-right">Winst</th>
+                      <th class="py-2.5 px-3 w-16 text-right"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="sold-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+                </table>
+              </div>
+              <div id="sold-empty" class="hidden py-10 text-center text-xs text-slate-500">
+                Geen verkochte goederen in deze selectie. Voeg er een toe met “+ Goed toevoegen”.
+              </div>
+              <div class="bg-amber-50 border-t-2 border-amber-400 px-4 py-3 flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Totaalbedrag verkochte goederen</p>
+                  <p class="text-[11px] text-emerald-700 font-semibold mt-0.5">Totale winst (verdiend): <span id="sold-footer-profit">€ 0,00</span></p>
+                </div>
+                <div class="text-right">
+                  <p id="sold-footer-total" class="text-lg font-bold text-slate-900 tabular-nums">€ 0,00</p>
+                  <p id="sold-footer-count" class="text-[11px] text-emerald-700 font-semibold">Totaal: 0 items</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PDF RAPPORTEN VIEW -->
+        <div id="pdf-view" class="hidden flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc] pb-16 md:pb-0">
+          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 shrink-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              <span class="text-slate-400 font-semibold">DEBOUW /</span> PDF Rapporten
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">Exporteer een overzichtelijk dossier als PDF of druk af</p>
+          </div>
+          <div class="p-4 sm:p-6 max-w-2xl space-y-3">
+            <div class="bg-white border border-slate-200 rounded p-4 flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Openstaande werfpunten</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Alle punten met status OPEN, inclusief notities en foto's.</p>
+              </div>
+              <button onclick="printCollection('open')" class="bg-[#151c26] text-white text-xs font-semibold px-3.5 py-2 rounded shrink-0 hover:bg-slate-800">Exporteer PDF</button>
+            </div>
+            <div class="bg-white border border-slate-200 rounded p-4 flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Afgewerkte werfpunten</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Volledige historiek van alle afgewerkte punten.</p>
+              </div>
+              <button onclick="printCollection('done')" class="border border-slate-300 bg-white text-slate-800 text-xs font-semibold px-3.5 py-2 rounded shrink-0 hover:bg-slate-50">Exporteer PDF</button>
+            </div>
+            <div class="bg-white border border-slate-200 rounded p-4 flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Volledig bouwdossier</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Zowel openstaande als afgewerkte punten samen in één rapport.</p>
+              </div>
+              <button onclick="printCollection('all')" class="border border-slate-300 bg-white text-slate-800 text-xs font-semibold px-3.5 py-2 rounded shrink-0 hover:bg-slate-50">Exporteer PDF</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
     </div>
 
-    <!-- JAVASCRIPT LOGICA -->
-    <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyDv0NvRKi6bSsjW3y3iYKrMDZn1s03tDMc",
-            authDomain: "offertes-brandon-dorien.firebaseapp.com",
-            projectId: "offertes-brandon-dorien",
-            storageBucket: "offertes-brandon-dorien.firebasestorage.app",
-            messagingSenderId: "49501607836",
-            appId: "1:49501607836:web:ab09905688ebcbe24c1a59"
+    <!-- MOBIELE ONDERNAVIGATIE -->
+    <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 grid grid-cols-5 z-30">
+      <button onclick="navigate('verslagen')" data-mnav="verslagen" class="mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-900">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>Verslagen</span>
+      </button>
+      <button onclick="navigate('materialen')" data-mnav="materialen" class="mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+        <span>Materialen</span>
+      </button>
+      <button onclick="navigate('verkocht')" data-mnav="verkocht" class="mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/></svg>
+        <span>Verkocht</span>
+      </button>
+      <button onclick="navigate('afgewerkt')" data-mnav="afgewerkt" class="mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        <span>Afgewerkt</span>
+      </button>
+      <button onclick="navigate('pdf')" data-mnav="pdf" class="mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+        <span>PDF</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module">
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD9oXdC320Q7cZOW127whsgbYg44TBXWk4",
+      authDomain: "debouw.firebaseapp.com",
+      projectId: "debouw",
+      storageBucket: "debouw.firebasestorage.app",
+      messagingSenderId: "13663152085",
+      appId: "1:13663152085:web:d9935e08d5f8d4baa07f5c"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentView = 'verslagen';
+    let reports = [];
+    let soldGoods = [];
+    let soldCategoryFilter = 'Alle';
+    let selectedId = null;
+    let formPhotos = [];
+    let currentUser = null;
+
+    // --- GEBRUIKER ---
+    function updateUserUI() {
+      const name = currentUser || 'Kies gebruiker';
+      const initial = currentUser ? currentUser[0].toUpperCase() : '?';
+      document.getElementById('sidebar-user').textContent = name;
+      document.getElementById('sidebar-avatar').textContent = initial;
+      document.getElementById('m-user-name').textContent = currentUser || 'Kies naam';
+    }
+    const auth = getAuth(app);
+    const NAMEN = { 'dorien@debouw.example.com': 'Dorien', 'brandon@debouw.example.com': 'Brandon' };
+    let dataGestart = false;
+
+    window.openUserModal = () => {
+      if (!currentUser) return;
+      document.getElementById('pass-form').reset();
+      document.getElementById('pass-msg').textContent = '';
+      document.getElementById('account-modal').classList.remove('hidden');
+    };
+    window.closeAccount = () => document.getElementById('account-modal').classList.add('hidden');
+    window.logout = async () => { await signOut(auth); location.reload(); };
+    document.getElementById('pass-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('pass-msg');
+      const oud = document.getElementById('pass-old').value;
+      const nieuw = document.getElementById('pass-new').value;
+      if (nieuw !== document.getElementById('pass-new2').value) { msg.textContent = 'De nieuwe wachtwoorden zijn niet gelijk.'; return; }
+      msg.textContent = 'Bezig...';
+      try {
+        const user = auth.currentUser;
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, oud));
+        await updatePassword(user, nieuw);
+        e.target.reset();
+        msg.textContent = 'Wachtwoord gewijzigd.';
+      } catch (err) {
+        msg.textContent = 'Wijzigen mislukt. Controleer je huidige wachtwoord en internetverbinding, en kies eventueel een langer wachtwoord.';
+      }
+    });
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fout = document.getElementById('login-error');
+      fout.textContent = '';
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById('login-user').value, document.getElementById('login-pass').value);
+        document.getElementById('login-pass').value = '';
+      } catch (err) {
+        fout.textContent = 'Inloggen mislukt. Controleer je wachtwoord en internetverbinding.';
+      }
+    });
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user ? NAMEN[user.email] || null : null;
+      document.getElementById('user-modal').classList.toggle('hidden', !!currentUser);
+      updateUserUI();
+      if (currentUser && !dataGestart) { dataGestart = true; startData(); }
+    });
+
+    // --- NAVIGATIE ---
+    window.navigate = (view) => {
+      currentView = view;
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.nav === view;
+        b.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs font-medium transition ${
+          active ? 'text-white bg-slate-800/90 border-l-2 border-emerald-500' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+        }`;
+      });
+      document.querySelectorAll('.mnav-btn').forEach(b => {
+        const active = b.dataset.mnav === view;
+        b.className = `mnav-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] ${
+          active ? 'font-semibold text-emerald-700' : 'font-medium text-slate-400'
+        }`;
+      });
+
+      const listView = document.getElementById('list-view');
+      const detailPanel = document.getElementById('detail-panel');
+      const matView = document.getElementById('materials-view');
+      const soldView = document.getElementById('sold-view');
+      const pdfView = document.getElementById('pdf-view');
+
+      listView.classList.add('hidden');
+      detailPanel.classList.add('hidden');
+      detailPanel.classList.remove('lg:flex');
+      matView.classList.add('hidden');
+      soldView.classList.add('hidden');
+      pdfView.classList.add('hidden');
+
+      if (view === 'materialen') {
+        matView.classList.remove('hidden');
+      } else if (view === 'verkocht') {
+        soldView.classList.remove('hidden');
+        renderSold();
+      } else if (view === 'pdf') {
+        pdfView.classList.remove('hidden');
+      } else {
+        listView.classList.remove('hidden');
+        detailPanel.classList.add('lg:flex');
+        document.getElementById('page-title').textContent = view === 'afgewerkt' ? 'Afgewerkt' : 'Werfverslagen';
+        document.getElementById('page-subtitle').textContent = view === 'afgewerkt'
+          ? 'Overzicht van alle afgewerkte punten'
+          : 'Werfverslagen & opmerkingen — Dorien & Brandon Bouw';
+        renderReports();
+      }
+    };
+
+    // --- HELPERS ---
+    function formatDate(ts, iso, singleLine = false) {
+      let d = ts && typeof ts.toDate === 'function' ? ts.toDate() : (iso ? new Date(iso) : null);
+      if (!d || isNaN(d)) return '—';
+      const date = d.toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const time = d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+      return singleLine ? `${date} ${time}` : `${date}<br><span class="text-slate-400">${time}</span>`;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      return `${d}-${m}-${y}`;
+    }
+
+    function formatEuro(val) {
+      return new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' }).format(Number(val) || 0);
+    }
+
+    function statusBadge(done) {
+      return done
+        ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>KLAAR</span>`
+        : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>OPEN</span>`;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    // --- RENDER LIJST ---
+    window.renderReports = () => {
+      const search = (document.getElementById('search-input').value || '').toLowerCase();
+      const phase = document.getElementById('phase-filter').value;
+
+      const filtered = reports.filter(item => {
+        if (currentView === 'afgewerkt' && !item.done) return false;
+        if (currentView === 'verslagen' && item.done) return false;
+        if (phase !== 'Alle' && (item.phase || 'Algemeen') !== phase) return false;
+        if (search) {
+          const hay = `${item.nrLabel} ${item.title} ${item.notes} ${item.author} ${item.phase}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('reports-table-body');
+      const mList = document.getElementById('reports-mobile-list');
+      const empty = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        mList.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(r => {
+        const active = r.id === selectedId;
+        const photoCount = (r.photos || []).length;
+        return `
+          <tr onclick="selectReport('${r.id}')" class="cursor-pointer transition ${active ? 'bg-slate-100/90' : 'hover:bg-slate-50'}">
+            <td class="py-3 px-3 font-semibold text-slate-500 tabular-nums align-top">${r.nrLabel}</td>
+            <td class="py-3 px-3 text-slate-700 align-top">${escapeHtml(r.phase || 'Algemeen')}</td>
+            <td class="py-3 px-3 align-top">
+              <div class="font-semibold text-slate-900">${escapeHtml(r.title)}</div>
+              ${r.notes ? `<div class="text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(r.notes)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 text-slate-700 align-top">${escapeHtml(r.author || '—')}</td>
+            <td class="py-3 px-3 align-top">${statusBadge(r.done)}</td>
+            <td class="py-3 px-3 text-slate-700 tabular-nums align-top">${formatDate(r.createdAt, r.createdIso)}</td>
+            <td class="py-3 px-3 text-slate-500 text-right align-top">${photoCount ? `${photoCount} ${photoCount === 1 ? 'foto' : "foto's"}` : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      mList.innerHTML = filtered.map(r => {
+        const photoCount = (r.photos || []).length;
+        return `
+          <div onclick="selectReport('${r.id}', true)" class="p-3.5 active:bg-slate-50 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="font-semibold text-slate-500">${r.nrLabel}</span>
+                <span class="text-slate-300">|</span>
+                <span class="text-slate-600">${escapeHtml(r.phase || 'Algemeen')}</span>
+              </div>
+              ${statusBadge(r.done)}
+            </div>
+            <div class="text-sm font-semibold text-slate-900">${escapeHtml(r.title)}</div>
+            ${r.notes ? `<p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(r.notes)}</p>` : ''}
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+              <span>${escapeHtml(r.author || '—')} · ${formatDate(r.createdAt, r.createdIso, true)}</span>
+              ${photoCount ? `<span>${photoCount} ${photoCount === 1 ? 'foto' : "foto's"}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.innerWidth >= 1024 && selectedId && reports.some(x => x.id === selectedId)) {
+        renderDetail(selectedId);
+      }
+    };
+
+    // --- DETAILPANEEL ---
+    window.selectReport = (id, openMobileOverlay = false) => {
+      selectedId = id;
+      renderReports();
+      renderDetail(id);
+      if (openMobileOverlay || window.innerWidth < 1024) {
+        document.getElementById('detail-panel').classList.remove('hidden');
+      }
+    };
+
+    window.closeDetailMobile = () => {
+      document.getElementById('detail-panel').classList.add('hidden');
+    };
+
+    function renderDetail(id) {
+      const r = reports.find(x => x.id === id);
+      const container = document.getElementById('detail-content');
+      if (!r) {
+        container.innerHTML = `<div class="flex-1 flex items-center justify-center p-8 text-center text-xs text-slate-400">Selecteer een punt uit de lijst om details en foto's te bekijken.</div>`;
+        return;
+      }
+
+      const photos = r.photos || [];
+      const photosHtml = photos.length
+        ? `<div class="grid grid-cols-2 gap-2.5">${photos.map(p =>
+            `<img src="${p}" onclick="openImg('${p}')" class="w-full h-32 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-90" />`
+          ).join('')}</div>`
+        : `<p class="text-xs text-slate-400">Geen foto's toegevoegd.</p>`;
+
+      container.innerHTML = `
+        <div class="p-5 border-b border-slate-200 flex items-start justify-between gap-3">
+          <div>
+            <button onclick="closeDetailMobile()" class="lg:hidden inline-flex items-center gap-1 text-xs font-medium text-slate-500 mb-2">
+              ← Terug naar lijst
+            </button>
+            <h2 class="text-sm font-bold text-slate-900 tracking-wide">PUNT ${r.nrLabel} <span class="text-slate-300 font-normal mx-1">|</span> ${escapeHtml(r.phase || 'Algemeen')}</h2>
+            <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(r.title)}</p>
+          </div>
+          <button onclick="deleteReport('${r.id}')" class="text-slate-400 hover:text-red-600 text-xs px-1.5 py-0.5" title="Verwijderen">Verwijder</button>
+        </div>
+
+        <div class="p-5 space-y-5 flex-1">
+          <div class="grid grid-cols-2 gap-y-4 gap-x-3 pb-4 border-b border-slate-200 text-xs">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Status</p>
+              ${statusBadge(r.done)}
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Auteur</p>
+              <p class="font-semibold text-slate-900">${escapeHtml(r.author || 'Onbekend')}</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Datum</p>
+              <p class="font-semibold text-slate-900 tabular-nums">${formatDate(r.createdAt, r.createdIso, true)}</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Fase</p>
+              <p class="font-semibold text-slate-900">${escapeHtml(r.phase || 'Algemeen')}</p>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-[11px] font-bold text-slate-900 mb-1.5">Notities & Opmerkingen</p>
+            <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">${r.notes ? escapeHtml(r.notes) : 'Geen notities.'}</p>
+            ${r.updatedIso ? `<p class="text-[10px] text-slate-400 mt-2">Laatst bewerkt door ${escapeHtml(r.updatedBy || 'onbekend')} op ${formatDate(null, r.updatedIso, true)}</p>` : ''}
+          </div>
+
+          <div>
+            <p class="text-[11px] font-bold text-slate-900 mb-2">Bijlagen (${photos.length} ${photos.length === 1 ? 'foto' : "foto's"})</p>
+            ${photosHtml}
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center gap-2 flex-wrap">
+          <button onclick="openEditReport('${r.id}')" class="px-3 py-2 text-xs font-semibold border border-slate-300 bg-white text-slate-800 rounded hover:bg-slate-100">Bewerken</button>
+          <button onclick="printSingle('${r.id}')" class="px-3 py-2 text-xs font-semibold border border-slate-300 bg-white text-slate-800 rounded hover:bg-slate-100">PDF genereren</button>
+          <button onclick="toggleDone('${r.id}', ${!r.done})" class="flex-1 px-3 py-2 text-xs font-semibold text-white rounded ${r.done ? 'bg-slate-600 hover:bg-slate-700' : 'bg-[#151c26] hover:bg-slate-800'}">
+            ${r.done ? 'Heropenen' : 'Markeer als afgewerkt'}
+          </button>
+        </div>
+      `;
+    }
+
+    window.openImg = (src) => {
+      document.getElementById('img-modal-src').src = src;
+      document.getElementById('img-modal').classList.remove('hidden');
+    };
+
+    // --- FORMULIER (NIEUW & BEWERKEN) ---
+    window.openReportModal = () => {
+      if (!currentUser) { openUserModal(); return; }
+      document.getElementById('report-modal-title').textContent = 'Nieuw werfpunt';
+      document.getElementById('form-report-id').value = '';
+      document.getElementById('report-form').reset();
+      formPhotos = [];
+      renderFormPhotos();
+      document.getElementById('report-modal').classList.remove('hidden');
+    };
+
+    window.openEditReport = (id) => {
+      if (!currentUser) { openUserModal(); return; }
+      const r = reports.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('report-modal-title').textContent = `Bewerk punt ${r.nrLabel}`;
+      document.getElementById('form-report-id').value = r.id;
+      document.getElementById('form-title').value = r.title || '';
+      document.getElementById('form-phase').value = r.phase || 'Algemeen';
+      document.getElementById('form-status').value = r.done ? 'done' : 'open';
+      document.getElementById('form-notes').value = r.notes || '';
+      formPhotos = Array.isArray(r.photos) ? [...r.photos] : [];
+      renderFormPhotos();
+      document.getElementById('report-modal').classList.remove('hidden');
+    };
+
+    window.closeReportModal = () => document.getElementById('report-modal').classList.add('hidden');
+
+    function renderFormPhotos() {
+      const wrap = document.getElementById('form-photo-preview');
+      wrap.innerHTML = formPhotos.map((src, i) => `
+        <div class="relative w-16 h-16">
+          <img src="${src}" class="w-16 h-16 object-cover rounded border border-slate-200" />
+          <button type="button" onclick="removeFormPhoto(${i})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">×</button>
+        </div>
+      `).join('');
+    }
+    window.removeFormPhoto = (i) => { formPhotos.splice(i, 1); renderFormPhotos(); };
+
+    document.getElementById('form-photos-input').addEventListener('change', async (e) => {
+      const remaining = 3 - formPhotos.length;
+      if (remaining <= 0) { alert('Maximaal 3 foto’s per punt.'); return; }
+      for (const file of Array.from(e.target.files).slice(0, remaining)) {
+        try {
+          formPhotos.push(await compressImage(file, 900, 0.72));
+        } catch (err) {
+          alert(`Foto "${file.name}" kon niet gelezen worden. Probeer een JPG of PNG.`);
+        }
+      }
+      renderFormPhotos();
+      e.target.value = '';
+    });
+
+    function compressImage(file, maxWidth, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round(h * (maxWidth / w)); w = maxWidth; }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
         };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
 
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
+    document.getElementById('report-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('form-report-id').value;
+      const btn = document.getElementById('form-submit-btn');
+      btn.disabled = true; btn.textContent = 'Opslaan...';
+      const payload = {
+        title: document.getElementById('form-title').value.trim(),
+        phase: document.getElementById('form-phase').value,
+        done: document.getElementById('form-status').value === 'done',
+        notes: document.getElementById('form-notes').value.trim(),
+        photos: formPhotos
+      };
+      try {
+        if (id) {
+          await updateDoc(doc(db, 'reports', id), {
+            ...payload,
+            updatedBy: currentUser,
+            updatedIso: new Date().toISOString()
+          });
+        } else {
+          const ref = await addDoc(collection(db, 'reports'), {
+            ...payload,
+            nr: Math.max(0, ...reports.map(r => r.nr || 0)) + 1,
+            author: currentUser,
+            createdIso: new Date().toISOString(),
+            createdAt: serverTimestamp()
+          });
+          selectedId = ref.id;
+        }
+        closeReportModal();
+      } catch (err) {
+        alert('Fout bij opslaan: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Opslaan';
+      }
+    });
 
-        const SHARED_ROOM_ID = "BrandonDorien2026";
-        const DEFAULT_CATEGORIES = ["VLOER", "RAMEN", "KEUKEN", "CHAPE", "PLEISTERWERKEN"];
-        
-        let currentUser = localStorage.getItem('appUser') || 'Brandon';
-        let categories = [...DEFAULT_CATEGORIES];
-        let offertes = [];
-        let activeDetailOfferteId = null;
+    window.toggleDone = async (id, done) => updateDoc(doc(db, 'reports', id), { done }).catch(err => alert('Fout bij opslaan: ' + err.message));
+    window.deleteReport = async (id) => {
+      if (confirm('Dit werfpunt definitief verwijderen?')) {
+        await deleteDoc(doc(db, 'reports', id)).catch(err => alert('Verwijderen mislukt: ' + err.message));
+        if (selectedId === id) { selectedId = null; closeDetailMobile(); renderDetail(null); }
+      }
+    };
 
-        document.addEventListener('DOMContentLoaded', () => {
-            setUser(currentUser);
+    // --- SCHONE PDF GENERATOR ---
+    function buildPrintDoc(title, items) {
+      const now = new Date().toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+                  ' ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+      const blocks = items.map(r => {
+        const photos = (r.photos || []).map(p => `<img src="${p}" style="width:130px;height:130px;object-fit:cover;border:1px solid #cbd5e1;border-radius:3px;" />`).join('');
+        return `
+          <div style="border:1px solid #cbd5e1;border-radius:4px;padding:14px;margin-bottom:12px;page-break-inside:avoid;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:8px;">
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">${r.nrLabel} | ${escapeHtml(r.phase || 'Algemeen')}</div>
+                <div style="font-size:15px;font-weight:700;color:#0f172a;margin-top:2px;">${escapeHtml(r.title)}</div>
+              </div>
+              <div style="font-size:10px;font-weight:700;padding:3px 8px;border:1px solid ${r.done ? '#86efac' : '#fcd34d'};background:${r.done ? '#f0fdf4' : '#fffbeb'};color:${r.done ? '#15803d' : '#b45309'};border-radius:999px;">
+                ${r.done ? 'KLAAR' : 'OPEN'}
+              </div>
+            </div>
+            <div style="font-size:11px;color:#475569;margin-bottom:8px;">
+              <strong>Auteur:</strong> ${escapeHtml(r.author || '—')}  · 
+              <strong>Datum:</strong> ${formatDate(r.createdAt, r.createdIso, true)}
+            </div>
+            ${r.notes ? `<div style="font-size:12px;color:#1e293b;white-space:pre-line;line-height:1.5;margin-bottom:${photos ? '10px' : '0'};">${escapeHtml(r.notes)}</div>` : ''}
+            ${photos ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">${photos}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div style="font-family:Helvetica,Arial,sans-serif;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:16px;">
+            <div>
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.5px;">DEBOUW — ${escapeHtml(title)}</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">Project: Dorien & Brandon</div>
+            </div>
+            <div style="font-size:11px;color:#64748b;">Afgedrukt op ${now}</div>
+          </div>
+          ${blocks}
+        </div>
+      `;
+    }
+
+    window.printSingle = (id) => {
+      const r = reports.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('print-area').innerHTML = buildPrintDoc(`Werfverslag ${r.nrLabel}`, [r]);
+      window.print();
+    };
+
+    window.printCollection = (mode) => {
+      let items = reports;
+      let label = 'Volledig bouwdossier';
+      if (mode === 'open') { items = reports.filter(r => !r.done); label = 'Openstaande werfpunten'; }
+      if (mode === 'done') { items = reports.filter(r => r.done); label = 'Afgewerkte werfpunten'; }
+      if (!items.length) { alert('Geen punten om af te drukken in deze selectie.'); return; }
+      document.getElementById('print-area').innerHTML = buildPrintDoc(label, items);
+      window.print();
+    };
+
+    // --- FIRESTORE VERSLAGEN ---
+    
+    // --- MATERIALEN ---
+    window.openMatModal = () => {
+      if (!currentUser) { openUserModal(); return; }
+      document.getElementById('mat-modal').classList.remove('hidden');
+    };
+    window.closeMatModal = () => document.getElementById('mat-modal').classList.add('hidden');
+
+    
+    document.getElementById('mat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await addDoc(collection(db, 'materials'), {
+          name: document.getElementById('mat-name').value.trim(),
+          qty: document.getElementById('mat-qty').value || 1,
+          unit: document.getElementById('mat-unit').value.trim() || 'stuks',
+          note: document.getElementById('mat-note').value.trim(),
+          checked: false,
+          author: currentUser,
+          createdIso: new Date().toISOString(),
+          createdAt: serverTimestamp()
         });
+        e.target.reset();
+        document.getElementById('mat-qty').value = 1;
+        closeMatModal();
+      } catch (err) {
+        alert('Fout bij opslaan: ' + err.message);
+      }
+    });
 
-        function handleLogin(e) {
-            if (e) e.preventDefault();
-            const inputVal = document.getElementById('secAnswer').value.trim().toLowerCase();
-            const errorElem = document.getElementById('loginError');
+    window.toggleMat = async (id, checked) => updateDoc(doc(db, 'materials', id), { checked }).catch(err => alert('Fout bij opslaan: ' + err.message));
+    window.deleteMat = async (id) => {
+      if (confirm('Dit materiaal verwijderen?')) await deleteDoc(doc(db, 'materials', id)).catch(err => alert('Verwijderen mislukt: ' + err.message));
+    };
 
-            if (inputVal === 'flavius') {
-                errorElem.classList.add('hidden');
-                document.getElementById('loginScreen').classList.add('hidden');
-                document.getElementById('appContent').classList.remove('hidden');
-                setupRealtimeSync();
-            } else {
-                errorElem.classList.remove('hidden');
-            }
+    // --- VERKOCHTE GOEDEREN (FIRESTORE) ---
+    window.openSoldModal = (id = null) => {
+      if (!currentUser) { openUserModal(); return; }
+      const form = document.getElementById('sold-form');
+      form.reset();
+      if (id) {
+        const s = soldGoods.find(x => x.id === id);
+        if (!s) return;
+        document.getElementById('sold-modal-title').textContent = 'Goed bewerken';
+        document.getElementById('sold-id').value = s.id;
+        document.getElementById('sold-date').value = s.saleDate || '';
+        document.getElementById('sold-category').value = s.category || 'Overschot';
+        document.getElementById('sold-desc').value = s.description || '';
+        document.getElementById('sold-buyer').value = s.buyer || '';
+        document.getElementById('sold-status').value = s.status || 'Betaald & Opgehaald';
+        document.getElementById('sold-buy-price').value = Number(s.buyPrice || 0);
+        document.getElementById('sold-price').value = Number(s.sellPrice || 0);
+      } else {
+        document.getElementById('sold-modal-title').textContent = 'Goed toevoegen';
+        document.getElementById('sold-id').value = '';
+        document.getElementById('sold-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('sold-buy-price').value = 0;
+      }
+      document.getElementById('sold-modal').classList.remove('hidden');
+    };
+    window.closeSoldModal = () => document.getElementById('sold-modal').classList.add('hidden');
+
+    window.setSoldFilter = (cat) => {
+      soldCategoryFilter = cat;
+      document.querySelectorAll('.sold-pill').forEach(btn => {
+        const active = btn.dataset.scat === cat;
+        btn.className = active
+          ? 'sold-pill px-3 py-1.5 rounded text-xs font-semibold border border-emerald-600 bg-emerald-50 text-emerald-700'
+          : 'sold-pill px-3 py-1.5 rounded text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
+      });
+      renderSold();
+    };
+
+    window.renderSold = () => {
+      const q = (document.getElementById('sold-search').value || '').toLowerCase();
+      const sorted = [...soldGoods].sort((a, b) => (b.saleDate || '').localeCompare(a.saleDate || ''));
+
+      // KPI totalen over alle items
+      let totalSell = 0, totalBuy = 0, overSum = 0, overCnt = 0, recupSum = 0, recupCnt = 0;
+      sorted.forEach(s => {
+        const sp = Number(s.sellPrice) || 0;
+        const bp = Number(s.buyPrice) || 0;
+        totalSell += sp;
+        totalBuy += bp;
+        if (s.category === 'Overschot') { overSum += sp; overCnt++; }
+        if (s.category === 'Afbraak / Recup') { recupSum += sp; recupCnt++; }
+      });
+
+      document.getElementById('sold-kpi-total').textContent = formatEuro(totalSell);
+      document.getElementById('sold-kpi-profit').textContent = `↗ Winst: ${formatEuro(totalSell - totalBuy)}`;
+      document.getElementById('sold-kpi-count').textContent = `${sorted.length} ${sorted.length === 1 ? 'item' : 'items'}`;
+      document.getElementById('sold-kpi-cost').textContent = `Aankoop: ${formatEuro(totalBuy)}`;
+      document.getElementById('sold-kpi-overschot').textContent = formatEuro(overSum);
+      document.getElementById('sold-kpi-overschot-cnt').textContent = `(${overCnt} ${overCnt === 1 ? 'item' : 'items'})`;
+      document.getElementById('sold-kpi-recup').textContent = formatEuro(recupSum);
+      document.getElementById('sold-kpi-recup-cnt').textContent = `(${recupCnt} ${recupCnt === 1 ? 'item' : 'items'})`;
+      const allBtn = document.querySelector('.sold-pill[data-scat="Alle"]');
+      if (allBtn) allBtn.textContent = `Alle (${sorted.length})`;
+
+      const filtered = sorted.filter(s => {
+        if (soldCategoryFilter !== 'Alle' && s.category !== soldCategoryFilter) return false;
+        if (q) {
+          const hay = `${s.description} ${s.buyer} ${s.category} ${s.author}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
+        return true;
+      });
 
-        function logout() {
-            location.reload();
+      const tbody = document.getElementById('sold-table-body');
+      const empty = document.getElementById('sold-empty');
+
+      let fSell = 0, fBuy = 0;
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        tbody.innerHTML = filtered.map((s, idx) => {
+          const sp = Number(s.sellPrice) || 0;
+          const bp = Number(s.buyPrice) || 0;
+          const profit = sp - bp;
+          fSell += sp;
+          fBuy += bp;
+          const nr = String(idx + 1).padStart(2, '0');
+          const statusCls = s.status === 'Betaald & Opgehaald'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+            : 'bg-amber-50 text-amber-700 border-amber-200/70';
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-3 font-semibold text-slate-400 tabular-nums">${nr}</td>
+              <td class="py-3 px-3 font-medium text-slate-700 tabular-nums whitespace-nowrap">${formatShortDate(s.saleDate)}</td>
+              <td class="py-3 px-3 font-medium text-slate-900">${escapeHtml(s.description)}</td>
+              <td class="py-3 px-3 text-slate-600 whitespace-nowrap">${escapeHtml(s.category || 'Overig')}</td>
+              <td class="py-3 px-3 text-slate-600">${escapeHtml(s.buyer || '—')}</td>
+              <td class="py-3 px-3 text-slate-600">${escapeHtml(s.author || '—')}</td>
+              <td class="py-3 px-3 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusCls}">${escapeHtml(s.status || 'Betaald & Opgehaald')}</span>
+              </td>
+              <td class="py-3 px-3 text-right text-slate-500 tabular-nums whitespace-nowrap">${formatEuro(bp)}</td>
+              <td class="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatEuro(sp)}</td>
+              <td class="py-3 px-3 text-right font-semibold tabular-nums whitespace-nowrap ${profit >= 0 ? 'text-emerald-700' : 'text-red-600'}">${formatEuro(profit)}</td>
+              <td class="py-3 px-3 text-right whitespace-nowrap">
+                <button onclick="openSoldModal('${s.id}')" class="text-slate-400 hover:text-slate-900 mr-2" title="Bewerken">✎</button>
+                <button onclick="deleteSold('${s.id}')" class="text-slate-400 hover:text-red-600" title="Verwijderen">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('sold-footer-total').textContent = formatEuro(fSell);
+      document.getElementById('sold-footer-profit').textContent = formatEuro(fSell - fBuy);
+      document.getElementById('sold-footer-count').textContent = `Totaal: ${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
+    };
+
+    
+    document.getElementById('sold-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('sold-id').value;
+      const btn = document.getElementById('sold-submit-btn');
+      btn.disabled = true; btn.textContent = 'Opslaan...';
+      const payload = {
+        saleDate: document.getElementById('sold-date').value,
+        category: document.getElementById('sold-category').value,
+        description: document.getElementById('sold-desc').value.trim(),
+        buyer: document.getElementById('sold-buyer').value.trim(),
+        status: document.getElementById('sold-status').value,
+        buyPrice: parseFloat(document.getElementById('sold-buy-price').value) || 0,
+        sellPrice: parseFloat(document.getElementById('sold-price').value) || 0
+      };
+      try {
+        if (id) {
+          await updateDoc(doc(db, 'sold_goods', id), payload);
+        } else {
+          await addDoc(collection(db, 'sold_goods'), {
+            ...payload,
+            author: currentUser,
+            createdAt: serverTimestamp()
+          });
         }
+        closeSoldModal();
+      } catch (err) {
+        alert('Fout bij opslaan: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Opslaan';
+      }
+    });
 
-        function setUser(user) {
-            currentUser = user;
-            localStorage.setItem('appUser', user);
-            
-            const btnB = document.getElementById('btnBrandon');
-            const btnD = document.getElementById('btnDorien');
-            
-            if (user === 'Brandon') {
-                btnB.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white shadow-sm";
-                btnD.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900";
-            } else {
-                btnD.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white shadow-sm";
-                btnB.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900";
-            }
-        }
+    window.deleteSold = async (id) => {
+      if (confirm('Dit verkochte item definitief verwijderen?')) {
+        await deleteDoc(doc(db, 'sold_goods', id)).catch(err => alert('Verwijderen mislukt: ' + err.message));
+      }
+    };
 
-        function setupRealtimeSync() {
-            db.collection('rooms').doc(SHARED_ROOM_ID).collection('categories')
-                .onSnapshot(snapshot => {
-                    const customCats = snapshot.docs.map(doc => doc.data().name);
-                    categories = Array.from(new Set([...DEFAULT_CATEGORIES, ...customCats]));
-                    updateCategorySelect();
-                    renderUI();
-                });
+    function laadFout(wat) {
+      return (err) => { console.error(err); alert(`${wat} konden niet geladen worden. Controleer je verbinding en herlaad de pagina.`); };
+    }
 
-            db.collection('rooms').doc(SHARED_ROOM_ID).collection('offertes')
-                .onSnapshot(snapshot => {
-                    offertes = snapshot.docs.map(doc => ({
-                        id: doc.id,
-                        ...doc.data()
-                    }));
-                    renderUI();
+    function startData() {
+    onSnapshot(query(collection(db, 'reports'), orderBy('createdAt', 'desc')), (snap) => {
+      document.getElementById('sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+      document.getElementById('sync-text').textContent = 'Sync: Live';
+      document.getElementById('m-sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+      document.getElementById('m-sync-text').textContent = 'Live';
 
-                    if (activeDetailOfferteId) {
-                        openDetailViewModal(activeDetailOfferteId);
-                    }
-                });
-        }
+      reports = [];
+      snap.forEach(docSnap => reports.push({ id: docSnap.id, ...docSnap.data() }));
+      // Elk punt houdt zijn eigen nummer. Oude punten krijgen eenmalig hun huidige nummer.
+      let hoogste = Math.max(0, ...reports.map(r => r.nr || 0));
+      const zonder = reports.filter(r => !r.nr).reverse();
+      zonder.forEach(r => {
+        r.nr = ++hoogste;
+        if (!snap.metadata.fromCache) updateDoc(doc(db, 'reports', r.id), { nr: r.nr }).catch(err => console.error(err));
+      });
+      reports.forEach(r => { r.nrLabel = `#${String(r.nr).padStart(3, '0')}`; });
 
-        function getInclBtwAmount(off) {
-            if (!off.amount || off.amount <= 0) return 0;
-            if (off.btwType === 'Excl. BTW') {
-                return off.amount * 1.21;
-            }
-            return off.amount;
-        }
+      if (!selectedId && reports.length > 0 && window.innerWidth >= 1024) {
+        const firstOpen = reports.find(r => !r.done) || reports[0];
+        selectedId = firstOpen.id;
+      }
+      renderReports();
+      if (selectedId && window.innerWidth >= 1024) renderDetail(selectedId);
+    }, (err) => {
+      laadFout('De werfverslagen')(err);
+      document.getElementById('m-sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+      document.getElementById('m-sync-text').textContent = 'Fout';
+      document.getElementById('sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+      document.getElementById('sync-text').textContent = 'Offline / fout';
+    });
 
-        function renderUI() {
-            const container = document.getElementById('categoriesList');
-            if (!container) return;
-            container.innerHTML = '';
+    onSnapshot(query(collection(db, 'materials'), orderBy('createdAt', 'desc')), (snap) => {
+      const list = document.getElementById('materials-list');
+      if (snap.empty) {
+        list.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">De materialenlijst is nog leeg.</div>`;
+        return;
+      }
+      let html = '';
+      snap.forEach(docSnap => {
+        const m = docSnap.data();
+        const id = docSnap.id;
+        html += `
+          <div class="p-3.5 flex items-start gap-3 hover:bg-slate-50">
+            <input type="checkbox" ${m.checked ? 'checked' : ''} onchange="toggleMat('${id}', this.checked)" class="mt-0.5 w-4 h-4 accent-slate-900 cursor-pointer" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs font-semibold ${m.checked ? 'line-through text-slate-400' : 'text-slate-900'}">
+                  ${escapeHtml(m.name)} <span class="font-normal text-slate-500">· ${m.qty} ${escapeHtml(m.unit || 'stuks')}</span>
+                </p>
+                <button onclick="deleteMat('${id}')" class="text-slate-400 hover:text-red-600 text-[11px]">Verwijder</button>
+              </div>
+              ${m.note ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHtml(m.note)}</p>` : ''}
+              <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(m.author || '—')} · ${formatDate(m.createdAt, m.createdIso, true)}</p>
+            </div>
+          </div>
+        `;
+      });
+      list.innerHTML = html;
+    }, laadFout('De materialen'));
 
-            const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
-            const statusFilter = document.getElementById('statusFilter').value;
-
-            let totalLowestSum = 0;
-            let activeCatCount = 0;
-
-            categories.forEach(cat => {
-                let catOffertes = offertes.filter(o => o.category === cat);
-
-                if (searchVal) {
-                    catOffertes = catOffertes.filter(o => 
-                        (o.company && o.company.toLowerCase().includes(searchVal)) || 
-                        (o.notes && o.notes.toLowerCase().includes(searchVal))
-                    );
-                }
-
-                if (statusFilter !== 'ALLE') {
-                    catOffertes = catOffertes.filter(o => o.status === statusFilter);
-                }
-
-                catOffertes.sort((a, b) => {
-                    const priceA = getInclBtwAmount(a);
-                    const priceB = getInclBtwAmount(b);
-                    if (priceA === 0) return 1;
-                    if (priceB === 0) return -1;
-                    return priceA - priceB;
-                });
-
-                const validAmounts = catOffertes.filter(o => getInclBtwAmount(o) > 0);
-
-                if (validAmounts.length > 0) {
-                    activeCatCount++;
-                    totalLowestSum += getInclBtwAmount(validAmounts[0]);
-                }
-
-                const catCard = document.createElement('div');
-                catCard.className = "bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden";
-                
-                let offertesHTML = '';
-                if (catOffertes.length === 0) {
-                    offertesHTML = '<div class="p-4 text-center text-xs text-slate-400 italic">Geen offertes of aanvragen gevonden.</div>';
-                } else {
-                    offertesHTML = catOffertes.map(off => {
-                        const hasAmount = off.amount && off.amount > 0;
-                        const inclBtw = getInclBtwAmount(off);
-                        const lowestInclBtw = validAmounts.length > 0 ? getInclBtwAmount(validAmounts[0]) : 0;
-
-                        const isCheapest = hasAmount && validAmounts.length > 1 && inclBtw === lowestInclBtw;
-                        const diffWithCheapest = (hasAmount && validAmounts.length > 0 && inclBtw > lowestInclBtw) 
-                            ? (inclBtw - lowestInclBtw) : 0;
-
-                        let statusBadge = '';
-                        if (off.status === 'Lopend') {
-                            statusBadge = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-paper-plane mr-1"></i>Mail verzonden (Lopend)</span>';
-                        } else if (off.status === 'Reactie ontvangen') {
-                            statusBadge = '<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-check mr-1"></i>Reactie ontvangen</span>';
-                        } else if (off.status === 'Afgerond') {
-                            statusBadge = '<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-flag-checkered mr-1"></i>Gekozen / Afgerond</span>';
-                        }
-
-                        const isExcl = off.btwType === 'Excl. BTW';
-                        const commentCount = off.comments ? off.comments.length : 0;
-
-                        return `
-                            <div class="p-4 border-b last:border-0 border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 ${isCheapest ? 'bg-emerald-50/40' : ''}">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-bold text-slate-800">${escapeHtml(off.company)}</span>
-                                        ${statusBadge}
-                                        ${isCheapest ? '<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-trophy mr-1"></i>Goedkoopste</span>' : ''}
-                                    </div>
-                                    <p class="text-xs text-slate-400">
-                                        ${off.mailDate ? `<span class="text-indigo-600 font-medium mr-2"><i class="fa-regular fa-paper-plane mr-1"></i>Gemaild: ${off.mailDate}</span>` : ''}
-                                        ${off.replyDate ? `<span class="text-emerald-600 font-medium mr-2"><i class="fa-regular fa-envelope-open mr-1"></i>Antwoord: ${off.replyDate}</span>` : ''}
-                                        Toegevoegd door <span class="font-semibold text-slate-600">${escapeHtml(off.user)}</span>
-                                    </p>
-                                    ${off.notes ? `<p class="text-xs text-slate-600 bg-slate-50 p-2 rounded mt-1 border border-slate-100">${escapeHtml(off.notes)}</p>` : ''}
-                                </div>
-
-                                <div class="flex sm:flex-col items-end justify-between w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-slate-100">
-                                    <div class="text-right">
-                                        ${hasAmount 
-                                            ? `
-                                                <div class="text-lg font-extrabold ${isCheapest ? 'text-emerald-600' : 'text-slate-800'}">€ ${formatPrice(inclBtw)} <span class="text-[10px] font-normal text-slate-500">(Incl. BTW)</span></div>
-                                                ${isExcl ? `<div class="text-xs text-slate-400">€ ${formatPrice(off.amount)} (Excl. BTW)</div>` : ''}
-                                              ` 
-                                            : '<span class="text-xs font-semibold text-slate-400 italic">Prijs nog onbekend</span>'
-                                        }
-                                        ${diffWithCheapest > 0 ? `<div class="text-[10px] text-red-500 font-medium">+ € ${formatPrice(diffWithCheapest)} duurder</div>` : ''}
-                                    </div>
-                                    <div class="flex gap-2 mt-1 items-center">
-                                        <button type="button" onclick="openDetailViewModal('${off.id}')" title="Bekijk details & notities" class="px-2.5 py-1 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
-                                            <i class="fa-solid fa-comments"></i>
-                                            <span>${commentCount}</span>
-                                        </button>
-
-                                        <button type="button" onclick="editOfferte('${off.id}')" title="Bewerken" class="text-xs text-slate-400 hover:text-indigo-600 p-1"><i class="fa-solid fa-pen"></i></button>
-                                        <button type="button" onclick="deleteOfferte('${off.id}')" title="Verwijderen" class="text-xs text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-                }
-
-                catCard.innerHTML = `
-                    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
-                        <h3 class="font-bold text-sm text-slate-700 tracking-wide"><i class="fa-solid fa-folder text-indigo-500 mr-2"></i>${cat}</h3>
-                        <span class="text-xs font-semibold text-slate-400 bg-white px-2 py-1 rounded border">${catOffertes.length} items</span>
-                    </div>
-                    <div class="divide-y border-slate-100">
-                        ${offertesHTML}
-                    </div>
-                `;
-                container.appendChild(catCard);
-            });
-
-            document.getElementById('totalLowestPrice').textContent = `€ ${formatPrice(totalLowestSum)}`;
-            document.getElementById('totalCount').textContent = offertes.length;
-            document.getElementById('activeCategoryCount').textContent = activeCatCount;
-        }
-
-        function updateCategorySelect() {
-            const select = document.getElementById('offerteCategory');
-            if (select) select.innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join('');
-        }
-
-        function openModal() {
-            document.getElementById('offerteForm').reset();
-            document.getElementById('offerteId').value = '';
-            document.getElementById('modalTitle').textContent = 'Offerte / Aanvraag Toevoegen';
-            document.getElementById('offerteMailDate').value = new Date().toISOString().split('T')[0];
-            document.getElementById('offerteReplyDate').value = '';
-            document.getElementById('offerteBtwType').value = 'Excl. BTW';
-            document.getElementById('offerteModal').classList.remove('hidden');
-        }
-
-        function closeModal() {
-            document.getElementById('offerteModal').classList.add('hidden');
-        }
-
-        function openCategoryModal() {
-            document.getElementById('newCategoryName').value = '';
-            document.getElementById('categoryModal').classList.remove('hidden');
-        }
-
-        function closeCategoryModal() {
-            document.getElementById('categoryModal').classList.add('hidden');
-        }
-
-        function openDetailViewModal(id) {
-            activeDetailOfferteId = id;
-            const off = offertes.find(o => o.id === id);
-            if (!off) return;
-
-            document.getElementById('detailViewCategory').textContent = off.category || 'CATEGORIE';
-            document.getElementById('detailViewCompany').textContent = off.company || 'Onbekend';
-            document.getElementById('detailViewStatus').textContent = off.status || 'Lopend';
-            
-            const inclBtw = getInclBtwAmount(off);
-            document.getElementById('detailViewPrice').textContent = inclBtw > 0 ? `€ ${formatPrice(inclBtw)}` : 'Nog onbekend';
-            document.getElementById('detailViewMailDate').textContent = off.mailDate || 'Niet ingevuld';
-            document.getElementById('detailViewReplyDate').textContent = off.replyDate || 'Geen reactie';
-            document.getElementById('detailViewDesc').textContent = off.notes || 'Geen extra beschrijving.';
-
-            renderComments(off.comments || []);
-            document.getElementById('detailViewModal').classList.remove('hidden');
-        }
-
-        function closeDetailViewModal() {
-            document.getElementById('detailViewModal').classList.add('hidden');
-            activeDetailOfferteId = null;
-        }
-
-        function renderComments(comments) {
-            const container = document.getElementById('detailCommentsList');
-            if (!container) return;
-            if (!comments || comments.length === 0) {
-                container.innerHTML = '<p class="text-xs text-slate-400 italic">Nog geen notities toegevoegd door Brandon of Dorien.</p>';
-                return;
-            }
-
-            container.innerHTML = comments.map(c => `
-                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs">
-                    <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                        <span class="${c.user === 'Brandon' ? 'text-indigo-600' : 'text-pink-600'}">${escapeHtml(c.user)}</span>
-                        <span class="text-slate-400 font-normal text-[10px]">${c.date || ''}</span>
-                    </div>
-                    <p class="text-slate-600">${escapeHtml(c.text)}</p>
-                </div>
-            `).join('');
-        }
-
-        async function addComment() {
-            const input = document.getElementById('newCommentInput');
-            const text = input.value.trim();
-            if (!text || !activeDetailOfferteId) return;
-
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('nl-BE') + ' ' + now.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
-
-            const newComment = {
-                text: text,
-                user: currentUser,
-                date: dateStr
-            };
-
-            await db.collection('rooms').doc(SHARED_ROOM_ID).collection('offertes').doc(activeDetailOfferteId).update({
-                comments: firebase.firestore.FieldValue.arrayUnion(newComment)
-            });
-
-            input.value = '';
-        }
-
-        function saveOfferte(e) {
-            e.preventDefault();
-            const id = document.getElementById('offerteId').value;
-            const category = document.getElementById('offerteCategory').value;
-            const company = document.getElementById('offerteCompany').value.trim();
-            const status = document.getElementById('offerteStatus').value;
-            const mailDate = document.getElementById('offerteMailDate').value;
-            const replyDate = document.getElementById('offerteReplyDate').value;
-            const rawAmount = document.getElementById('offerteAmount').value;
-            const amount = rawAmount ? parseFloat(rawAmount) : null;
-            const btwType = document.getElementById('offerteBtwType').value;
-            const notes = document.getElementById('offerteNotes').value.trim();
-
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('nl-BE');
-            const timeStr = now.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
-
-            const data = {
-                category,
-                company,
-                status,
-                mailDate: mailDate ? mailDate.split('-').reverse().join('/') : '',
-                replyDate: replyDate ? replyDate.split('-').reverse().join('/') : '',
-                amount,
-                btwType,
-                notes,
-                user: currentUser,
-                date: dateStr,
-                time: timeStr,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp()
-            };
-
-            if (id) {
-                db.collection('rooms').doc(SHARED_ROOM_ID).collection('offertes').doc(id).update(data);
-            } else {
-                data.comments = [];
-                db.collection('rooms').doc(SHARED_ROOM_ID).collection('offertes').add(data);
-            }
-
-            closeModal();
-        }
-
-        function editOfferte(id) {
-            const off = offertes.find(o => o.id === id);
-            if (!off) return;
-
-            document.getElementById('offerteId').value = off.id;
-            document.getElementById('offerteCategory').value = off.category;
-            document.getElementById('offerteCompany').value = off.company;
-            document.getElementById('offerteStatus').value = off.status || 'Lopend';
-            document.getElementById('offerteBtwType').value = off.btwType || 'Excl. BTW';
-            
-            if (off.mailDate && off.mailDate.includes('/')) {
-                const parts = off.mailDate.split('/');
-                document.getElementById('offerteMailDate').value = `${parts[2]}-${parts[1]}-${parts[0]}`;
-            } else {
-                document.getElementById('offerteMailDate').value = '';
-            }
-
-            if (off.replyDate && off.replyDate.includes('/')) {
-                const parts = off.replyDate.split('/');
-                document.getElementById('offerteReplyDate').value = `${parts[2]}-${parts[1]}-${parts[0]}`;
-            } else {
-                document.getElementById('offerteReplyDate').value = '';
-            }
-
-            document.getElementById('offerteAmount').value = off.amount || '';
-            document.getElementById('offerteNotes').value = off.notes || '';
-            document.getElementById('modalTitle').textContent = 'Offerte / Aanvraag Bewerken';
-            document.getElementById('offerteModal').classList.remove('hidden');
-        }
-
-        function deleteOfferte(id) {
-            if (confirm('Weet je zeker dat je deze offerte/aanvraag wilt verwijderen?')) {
-                db.collection('rooms').doc(SHARED_ROOM_ID).collection('offertes').doc(id).delete();
-            }
-        }
-
-        function saveCategory(e) {
-            e.preventDefault();
-            const name = document.getElementById('newCategoryName').value.trim().toUpperCase();
-            if (name) {
-                db.collection('rooms').doc(SHARED_ROOM_ID).collection('categories').add({ name });
-                closeCategoryModal();
-            }
-        }
-
-        function formatPrice(val) {
-            if (!val) return '0,00';
-            return val.toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-
-        function escapeHtml(text) {
-            if (!text) return '';
-            const div = document.createElement('div');
-            div.textContent = String(text);
-            return div.innerHTML;
-        }
-    </script>
+    onSnapshot(query(collection(db, 'sold_goods'), orderBy('saleDate', 'desc')), (snap) => {
+      soldGoods = [];
+      snap.forEach(docSnap => soldGoods.push({ id: docSnap.id, ...docSnap.data() }));
+      renderSold();
+    }, laadFout('De verkochte goederen'));
+    }
+  </script>
 </body>
 </html>
